@@ -1,0 +1,210 @@
+-- 1. Создание базы данных
+CREATE DATABASE IF NOT EXISTS company_db;
+USE company_db;
+
+-- 2. Создание таблиц
+
+-- Таблица сотрудников
+CREATE TABLE IF NOT EXISTS employees (
+    employee_id INT AUTO_INCREMENT PRIMARY KEY,
+    username VARCHAR(50) UNIQUE NOT NULL,
+    password VARCHAR(100) NOT NULL,
+    full_name VARCHAR(100) NOT NULL,
+    phone VARCHAR(20),
+    email VARCHAR(100),
+    role ENUM('admin', 'manager', 'worker') DEFAULT 'worker',
+    is_blocked BOOLEAN DEFAULT FALSE,
+    failed_attempts INT DEFAULT 0,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
+-- Таблица категорий продуктов
+CREATE TABLE IF NOT EXISTS categories (
+    category_id INT AUTO_INCREMENT PRIMARY KEY,
+    category_name VARCHAR(100) NOT NULL,
+    description TEXT
+);
+
+-- Таблица продуктов
+CREATE TABLE IF NOT EXISTS products (
+    product_id INT AUTO_INCREMENT PRIMARY KEY,
+    product_name VARCHAR(100) NOT NULL,
+    category_id INT,
+    price DECIMAL(10, 2) NOT NULL,
+    unit VARCHAR(20) DEFAULT 'шт.',
+    description TEXT,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (category_id) REFERENCES categories(category_id) ON DELETE SET NULL
+);
+
+-- Таблица складов
+CREATE TABLE IF NOT EXISTS warehouses (
+    warehouse_id INT AUTO_INCREMENT PRIMARY KEY,
+    warehouse_name VARCHAR(100) NOT NULL,
+    address TEXT,
+    phone VARCHAR(20),
+    manager_id INT,
+    area DECIMAL(10, 2) DEFAULT 0.00,
+    FOREIGN KEY (manager_id) REFERENCES employees(employee_id) ON DELETE SET NULL
+);
+
+-- Таблица поставщиков
+CREATE TABLE IF NOT EXISTS suppliers (
+    supplier_id INT AUTO_INCREMENT PRIMARY KEY,
+    company_name VARCHAR(100) NOT NULL,
+    contact_person VARCHAR(100),
+    phone VARCHAR(20),
+    email VARCHAR(100),
+    address TEXT
+);
+
+-- Таблица остатков на складе
+CREATE TABLE IF NOT EXISTS stock (
+    stock_id INT AUTO_INCREMENT PRIMARY KEY,
+    product_id INT NOT NULL,
+    warehouse_id INT NOT NULL,
+    quantity INT DEFAULT 0,
+    unit VARCHAR(20) DEFAULT 'шт.',
+    min_quantity INT DEFAULT 10,
+    last_updated TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    FOREIGN KEY (product_id) REFERENCES products(product_id) ON DELETE CASCADE,
+    FOREIGN KEY (warehouse_id) REFERENCES warehouses(warehouse_id) ON DELETE CASCADE,
+    UNIQUE KEY unique_product_warehouse (product_id, warehouse_id)
+);
+
+-- Таблица заказов
+CREATE TABLE IF NOT EXISTS orders (
+    order_id INT AUTO_INCREMENT PRIMARY KEY,
+    product_id INT NOT NULL,
+    supplier_id INT,
+    quantity INT NOT NULL,
+    status ENUM('в обработке', 'подтвержден', 'отгружен', 'отменен', 'выполнен') DEFAULT 'в обработке',
+    order_date DATE DEFAULT (CURDATE()),
+    employee_id INT,
+    comment TEXT,
+    FOREIGN KEY (product_id) REFERENCES products(product_id),
+    FOREIGN KEY (supplier_id) REFERENCES suppliers(supplier_id) ON DELETE SET NULL,
+    FOREIGN KEY (employee_id) REFERENCES employees(employee_id) ON DELETE SET NULL
+);
+
+-- Таблица движения товаров
+CREATE TABLE IF NOT EXISTS stock_movements (
+    movement_id INT AUTO_INCREMENT PRIMARY KEY,
+    product_id INT NOT NULL,
+    warehouse_id INT NOT NULL,
+    quantity INT NOT NULL,
+    movement_type ENUM('приход', 'расход') NOT NULL,
+    employee_id INT,
+    comment TEXT,
+    movement_date TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (product_id) REFERENCES products(product_id),
+    FOREIGN KEY (warehouse_id) REFERENCES warehouses(warehouse_id),
+    FOREIGN KEY (employee_id) REFERENCES employees(employee_id) ON DELETE SET NULL
+);
+
+-- 3. Вставка тестовых данных
+
+-- Вставка сотрудников
+INSERT INTO employees (username, password, full_name, phone, email, role) VALUES
+('admin', 'admin123', 'Иванов Иван Иванович', '+7 (999) 123-45-67', 'admin@company.ru', 'admin'),
+('manager1', 'manager123', 'Петрова Анна Сергеевна', '+7 (999) 234-56-78', 'petrova@company.ru', 'manager'),
+('worker1', 'worker123', 'Сидоров Алексей Петрович', '+7 (999) 345-67-89', 'sidorov@company.ru', 'worker'),
+('worker2', 'worker456', 'Козлова Мария Владимировна', '+7 (999) 456-78-90', 'kozlova@company.ru', 'worker'),
+('manager2', 'manager456', 'Николаев Дмитрий Андреевич', '+7 (999) 567-89-01', 'nikolaev@company.ru', 'manager');
+
+-- Вставка категорий
+INSERT INTO categories (category_name, description) VALUES
+('Электроника', 'Технические устройства и гаджеты'),
+('Офисная техника', 'Оборудование для офиса'),
+('Строительные материалы', 'Материалы для строительства и ремонта'),
+('Мебель', 'Офисная и бытовая мебель'),
+('Хозтовары', 'Хозяйственные товары');
+
+-- Вставка продуктов
+INSERT INTO products (product_name, category_id, price, unit, description) VALUES
+('Ноутбук Dell XPS 13', 1, 89999.99, 'шт.', 'Мощный ультрабук с процессором i7'),
+('МФУ HP LaserJet', 2, 24999.50, 'шт.', 'Принтер, сканер, копир в одном устройстве'),
+('Цемент М500', 3, 450.00, 'мешок', 'Цемент высокого качества 50кг'),
+('Офисный стол', 4, 12500.00, 'шт.', 'Стол для офиса 160x80 см'),
+('Мыло жидкое', 5, 350.00, 'л', 'Жидкое мыло для рук 5л'),
+('Смартфон Samsung S23', 1, 79999.99, 'шт.', 'Флагманский смартфон'),
+('Бумага А4', 2, 499.99, 'пачка', 'Офисная бумага 500 листов'),
+('Кирпич красный', 3, 25.00, 'шт.', 'Строительный кирпич'),
+('Офисный стул', 4, 8500.00, 'шт.', 'Эргономичный офисный стул'),
+('Перчатки рабочие', 5, 150.00, 'пара', 'Защитные перчатки');
+
+-- Вставка складов
+INSERT INTO warehouses (warehouse_name, address, phone, manager_id, area) VALUES
+('Основной склад', 'ул. Промышленная, д. 15', '+7 (495) 111-22-33', 2, 500.00),
+('Склад №2', 'ул. Заводская, д. 8', '+7 (495) 222-33-44', 5, 300.00),
+('Материальный склад', 'ул. Строителей, д. 25', '+7 (495) 333-44-55', 2, 200.00);
+
+-- Вставка поставщиков
+INSERT INTO suppliers (company_name, contact_person, phone, email, address) VALUES
+('ООО ТехноСити', 'Смирнов Андрей', '+7 (495) 444-55-66', 'info@technocity.ru', 'ул. Тверская, д. 10'),
+('СтройМатериалы', 'Волкова Ирина', '+7 (495) 555-66-77', 'sales@stroymat.ru', 'ул. Ленина, д. 45'),
+('МебельПрофи', 'Кузнецов Максим', '+7 (495) 666-77-88', 'order@mebelprofi.ru', 'ул. Мира, д. 33'),
+('ОфисГрупп', 'Федорова Ольга', '+7 (495) 777-88-99', 'office@officegroup.ru', 'пр. Победы, д. 12');
+
+-- Вставка остатков на складах
+INSERT INTO stock (product_id, warehouse_id, quantity, unit, min_quantity) VALUES
+(1, 1, 15, 'шт.', 5),
+(2, 1, 8, 'шт.', 3),
+(3, 3, 120, 'мешок', 50),
+(4, 2, 25, 'шт.', 10),
+(5, 1, 40, 'л', 20),
+(6, 1, 10, 'шт.', 5),
+(7, 1, 30, 'пачка', 15),
+(8, 3, 5000, 'шт.', 2000),
+(9, 2, 18, 'шт.', 8),
+(10, 1, 100, 'пара', 50);
+
+-- Вставка заказов
+INSERT INTO orders (product_id, supplier_id, quantity, status, order_date, employee_id, comment) VALUES
+(1, 1, 5, 'выполнен', '2024-01-15', 2, 'Для отдела разработки'),
+(3, 2, 100, 'подтвержден', '2024-01-20', 5, 'Для строительного объекта'),
+(6, 1, 8, 'в обработке', CURDATE(), 2, 'Для сотрудников'),
+(4, 3, 10, 'отгружен', '2024-01-18', 5, 'Новый офис'),
+(7, 4, 20, 'выполнен', '2024-01-10', 2, 'Обычная поставка');
+
+-- Вставка движений товаров
+INSERT INTO stock_movements (product_id, warehouse_id, quantity, movement_type, employee_id, comment) VALUES
+(1, 1, 10, 'приход', 2, 'Первая поставка'),
+(1, 1, -2, 'расход', 3, 'Выдача отделу'),
+(3, 3, 50, 'приход', 5, 'Закупка материалов'),
+(4, 2, 15, 'приход', 5, 'Поставка мебели'),
+(5, 1, 20, 'приход', 2, 'Хозтовары'),
+(5, 1, -5, 'расход', 4, 'Использование');
+
+-- 4. Показать созданные данные
+SELECT 'Сотрудники:' as '';
+SELECT * FROM employees;
+
+SELECT 'Категории:' as '';
+SELECT * FROM categories;
+
+SELECT 'Продукты:' as '';
+SELECT p.*, c.category_name FROM products p LEFT JOIN categories c ON p.category_id = c.category_id;
+
+SELECT 'Склады:' as '';
+SELECT w.*, e.full_name as manager_name FROM warehouses w LEFT JOIN employees e ON w.manager_id = e.employee_id;
+
+SELECT 'Поставщики:' as '';
+SELECT * FROM suppliers;
+
+SELECT 'Остатки на складах:' as '';
+SELECT s.*, p.product_name, w.warehouse_name FROM stock s 
+JOIN products p ON s.product_id = p.product_id 
+JOIN warehouses w ON s.warehouse_id = w.warehouse_id;
+
+SELECT 'Заказы:' as '';
+SELECT o.*, p.product_name, sup.company_name, e.full_name as employee_name FROM orders o 
+JOIN products p ON o.product_id = p.product_id 
+LEFT JOIN suppliers sup ON o.supplier_id = sup.supplier_id 
+LEFT JOIN employees e ON o.employee_id = e.employee_id;
+
+SELECT 'Движения товаров:' as '';
+SELECT m.*, p.product_name, w.warehouse_name, e.full_name as employee_name FROM stock_movements m 
+JOIN products p ON m.product_id = p.product_id 
+JOIN warehouses w ON m.warehouse_id = w.warehouse_id 
+LEFT JOIN employees e ON m.employee_id = e.employee_id;
